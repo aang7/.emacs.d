@@ -1,0 +1,41 @@
+# Packages and build output, installed by `package.el' on each machine.
+elpa/
+packages/
+archives/
+eln-cache/
+tree-sitter/
+
+# Tangled from setup.org by `org-babel-load-file' on every startup.
+setup.el
+
+# Emacs runtime state.
+.cache/
+.extension/
+.lsp-session-v1
+.dap-breakpoints
+auto-save-list/
+backups/
+tramp
+transient/
+org-persist/
+org-clock-save.el
+recentf
+ido.last
+dired-history
+projects
+.mc-lists.el
+projectile-bookmarks.eld
+projectile-frecency.eld
+
+# Machine-local settings written by Customize.
+custom.el
+
+# Forge's issue cache; rebuilt with `f f', and holds no config.
+forge-database*.sqlite
+forge-database-v*.db
+
+# Tool output that lands in the config directory.
+agent/
+agent-shell/
+mason/
+eglot-typescript-preset/
