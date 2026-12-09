@@ -339,7 +339,32 @@ With another prefix argument, insert an absolute path."
                   (or (string-trim
                        (shell-command-to-string "gh auth token 2>/dev/null"))
                       (unless nocreate
-                        (error "No GitHub token; run `gh auth login'"))))))
+                        (error "No GitHub token; run `gh auth login'")))))
+
+    ;; Forge only asks GitHub for topics updated after the newest timestamp it
+    ;; already has.  Right after the first pull every stored topic shares that
+    ;; timestamp, so an edit to a topic seen only once can land exactly on the
+    ;; boundary and never be fetched again (a pull then reports no change).
+    ;; Seeding differs between machines; these two commands recover from it.
+    (defun forge-reset-topics-until ()
+      "Forget what Forge has cached about which topics it has seen.
+The next pull then fetches everything instead of only newer topics."
+      (interactive)
+      (let ((repo (forge-get-repository :tracked?)))
+        (unless repo (user-error "Not in a Forge repository"))
+        (oset repo pullreqs-until nil)
+        (oset repo issues-until nil)
+        (message "Cleared cached timestamps; pull again with `f f'")))
+
+    (defun forge-refresh-topic (number)
+      "Re-fetch topic NUMBER from the forge, ignoring the incremental window.
+Use this when a topic's title, body or state looks out of date after a pull."
+      (interactive (list (read-number "Topic number: ")))
+      (let ((repo (forge-get-repository :tracked?)))
+        (unless repo (user-error "Not in a Forge repository"))
+        (forge--pull-topic repo number #'ignore)
+        (message "Re-fetching #%s; the buffer refreshes when the forge replies"
+                 number))))
 
   ;; Work around an upstream ghub bug (as of ghub 20261110) that makes every
   ;; GraphQL request fail with "Expected VALUE, actual: LPAREN".
