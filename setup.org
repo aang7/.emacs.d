@@ -316,6 +316,43 @@ With another prefix argument, insert an absolute path."
     :ensure t
     :commands (magit-status magit-blame))
 
+  ;; Browse GitHub issues/PRs from Magit: `C-x g' then `N' for the forge
+  ;; menu, `f f' to pull, `v i' to visit an issue.  Forge reads issues from
+  ;; its own SQLite cache, not the web.
+  (use-package forge
+    :ensure t
+    :after magit
+    :init
+    ;; ghub reads the account name from git config, not from the token.
+    (unless (magit-get "github.user")
+      (magit-git "config" "--global" "github.user"
+                 (string-trim (shell-command-to-string
+                               "gh api user --jq .login 2>/dev/null"))))
+    :config
+    ;; `gh' already holds the token; reuse it instead of keeping a second
+    ;; copy in an authinfo file.  Installed unconditionally rather than via
+    ;; `with-eval-after-load', so a load-order change cannot silently leave
+    ;; ghub looking for a token that does not exist.
+    (require 'ghub)
+    (advice-add 'ghub--token :override
+                (lambda (_host _user _package &optional nocreate _forge)
+                  (or (string-trim
+                       (shell-command-to-string "gh auth token 2>/dev/null"))
+                      (unless nocreate
+                        (error "No GitHub token; run `gh auth login'"))))))
+
+  ;; Work around an upstream ghub bug (as of ghub 20261110) that makes every
+  ;; GraphQL request fail with "Expected VALUE, actual: LPAREN".
+  ;; `gsexp--encode-argument' is declared with the destructuring lambda list
+  ;; `((NAME VALUE))', which takes the pair apart instead of reading a pair.
+  ;; Drop this once ghub fixes `gsexp'.
+  (with-eval-after-load 'gsexp
+    (defalias 'gsexp--encode-argument
+      (lambda (argument)
+        (format "%s: %s" (car argument)
+                (gsexp--encode-value (cadr argument))))
+      "Encode one (NAME VALUE) argument pair."))
+
   (use-package projectile
     :ensure t
     :commands (projectile-mode projectile-find-file))
