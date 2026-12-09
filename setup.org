@@ -217,50 +217,54 @@ With another prefix argument, insert an absolute path."
 
 * Lightweight Package Infrastructure
 #+BEGIN_SRC emacs-lisp
-(use-package flycheck
-  :ensure t
-  :defer nil
-  :config
-  ;; Flycheck ships `javascript-oxlint', which consumes oxlint's checkstyle
-  ;; XML.  The previous hand-rolled `--format=unix' parser only understood
-  ;; `[Warning|Error/rule]' lines, so any oxlint exit that printed something
-  ;; else (config/type-aware errors, crashes) surfaced as
-  ;; "cannot read oxlint's output".  Prefer the built-in checker.
-  (setq flycheck-checkers
-        (cons 'javascript-oxlint
-              (delq 'javascript-oxlint flycheck-checkers)))
-  ;; oxlint also lints the <script> frontmatter of .astro files, so teach
-  ;; the checker about `astro-ts-mode'.  Use the public `flycheck-add-mode'
-  ;; instead of `(setf (flycheck-checker-get ...))': that place's setter
-  ;; comes from a `gv-define-setter' that is only registered once flycheck
-  ;; loads, so the `setf' macro-expands to a call to the nonexistent
-  ;; function `(setf flycheck-checker-get)' and fails at `:config' time.
-  (flycheck-add-mode 'javascript-oxlint 'astro-ts-mode)
-  (dolist (hook '(js-mode-hook js-ts-mode-hook
-                  typescript-ts-mode-hook tsx-ts-mode-hook
-                  astro-ts-mode-hook))
-    (add-hook hook #'flycheck-mode)))
+  (use-package flycheck
+    :ensure t
+    :defer nil
+    :config
+    ;; Flycheck ships `javascript-oxlint', which consumes oxlint's checkstyle
+    ;; XML.  The previous hand-rolled `--format=unix' parser only understood
+    ;; `[Warning|Error/rule]' lines, so any oxlint exit that printed something
+    ;; else (config/type-aware errors, crashes) surfaced as
+    ;; "cannot read oxlint's output".  Prefer the built-in checker.
+    (setq flycheck-checkers
+          (cons 'javascript-oxlint
+                (delq 'javascript-oxlint flycheck-checkers)))
+    ;; oxlint also lints the <script> frontmatter of .astro files, so teach
+    ;; the checker about `astro-ts-mode'.  Use the public `flycheck-add-mode'
+    ;; instead of `(setf (flycheck-checker-get ...))': that place's setter
+    ;; comes from a `gv-define-setter' that is only registered once flycheck
+    ;; loads, so the `setf' macro-expands to a call to the nonexistent
+    ;; function `(setf flycheck-checker-get)' and fails at `:config' time.
+    (flycheck-add-mode 'javascript-oxlint 'astro-ts-mode)
+    (dolist (hook '(js-mode-hook js-ts-mode-hook
+                    typescript-ts-mode-hook tsx-ts-mode-hook
+                    astro-ts-mode-hook))
+      (add-hook hook #'flycheck-mode)))
 
-(use-package yasnippet
-  :ensure t
-  :defer nil)
+  (use-package yasnippet
+    :ensure t
+    :defer nil)
 
-(use-package which-key
-  :ensure t
-  :defer 1
-  :config
-  (which-key-mode 1))
+  (use-package which-key
+    :ensure t
+    :defer 1
+    :config
+    (which-key-mode 1))
 
-;; Lightweight global modes.
-(tool-bar-mode -1)
-(scroll-bar-mode -1)
-(show-paren-mode 1)
-(electric-indent-mode 1)
-;; `electric-indent-mode' normally reindents the new line on RET.  Drop the
-;; newline trigger so RET respects the surrounding formatting instead.
-;; (Typing `}' etc. still reindents, since modes add those chars separately.)
-(setq electric-indent-chars (delq ?\n electric-indent-chars))
-(column-number-mode 1)
+  ;; Lightweight global modes.
+  (tool-bar-mode -1)
+  ;; Hide the top menu bar (`File Edit Options ... Help').  On macOS the
+  ;; application menu is still provided by the system menu bar; this removes
+  ;; the in-frame Emacs menu on all platforms.
+  (menu-bar-mode 1)
+  (scroll-bar-mode -1)
+  (show-paren-mode 1)
+  (electric-indent-mode 1)
+  ;; `electric-indent-mode' normally reindents the new line on RET.  Drop the
+  ;; newline trigger so RET respects the surrounding formatting instead.
+  ;; (Typing `}' etc. still reindents, since modes add those chars separately.)
+  (setq electric-indent-chars (delq ?\n electric-indent-chars))
+  (column-number-mode 1)
 #+END_SRC
 
 * Recent Files
@@ -311,10 +315,6 @@ With another prefix argument, insert an absolute path."
   (use-package magit
     :ensure t
     :commands (magit-status magit-blame))
-
-  (use-package forge
-    :ensure t
-    :after magit)
 
   (use-package projectile
     :ensure t
@@ -551,8 +551,8 @@ With another prefix argument, insert an absolute path."
 
 * UI Stuff
 #+BEGIN_SRC emacs-lisp
-(add-to-list 'default-frame-alist '(alpha . (90 . 90)))
-(set-frame-parameter nil 'alpha '(90 . 90))
+(add-to-list 'default-frame-alist '(alpha . (90 . 98)))
+(set-frame-parameter nil 'alpha '(99 . 98))
 (set-background-color "black")
 #+END_SRC
 
@@ -590,11 +590,78 @@ With another prefix argument, insert an absolute path."
   :custom
   (org-fancy-priorities-list '("⚡" "⬆" "⬇" "☕")))
 
+;; Presentation mode: one slide per subtree, `F8' toggles it.
+(use-package org-tree-slide
+  :ensure t
+  :commands (org-tree-slide-mode org-tree-slide-move-next-tree
+                                 org-tree-slide-move-previous-tree)
+  :custom
+  (org-tree-slide-skip-document-setup nil)
+  (org-tree-slide-content-margin 100)
+  (org-tree-slide-slide-in-effect t)
+  ;; Inside a slide `n'/`p' move between sections; `F8' stops the mode.
+  :bind (("<f8>" . org-tree-slide-mode)))
+
 (setq org-clock-persist 'history)
 (org-clock-persistence-insinuate)
 
 (add-to-list 'org-emphasis-alist
              '("*" (:foreground "dark cyan")))
+
+;; Render and display diagrams inline.  `mmdc' writes SVG, which Emacs 31
+;; displays natively, so no `imagemagick' dependency is needed.
+(use-package mermaid-mode
+  :ensure t
+  :mode "\\.mmd\\'"
+  :custom
+  (mermaid-output-format ".svg")
+  ;; The absolute path matters: `mermaid-compile-file' passes flags straight to
+  ;; `call-process', which does not expand `~'.
+  (mermaid-flags (format "-p %s -b transparent"
+                         (expand-file-name "~/.mermaid-puppeteer.json")))
+  :bind (:map mermaid-mode-map
+              ("C-c C-c" . my/mermaid-render)
+              ("C-c C-o" . mermaid-open-browser))
+  :config
+  ;; Render on save so the open SVG refreshes itself via `auto-revert-mode'.
+  (add-hook 'mermaid-mode-hook
+            (lambda () (add-hook 'after-save-hook #'my/mermaid-render nil t)))
+  (defun my/mermaid-render ()
+    "Render the current diagram to SVG and display it."
+    (interactive)
+    (if (buffer-file-name) (mermaid-compile) (mermaid-compile-buffer))))
+
+;; Files ending in `.mmd' are links in Org; opening one is usually meant to
+;; show the picture, not the Mermaid source.  Functions on
+;; `org-open-at-point-functions' take no arguments and must return t if they
+;; handled the link.
+(defun my/org-open-mmd-inline ()
+  "Render the `file:*.mmd' link at point and show the SVG inline."
+  (let ((link (org-element-property :path (org-element-context))))
+    (when (and link
+               (string-match-p "\\.mmd\\'" link)
+               (file-exists-p link))
+      ;; `mermaid-mode' is only autoloaded, so require it explicitly before
+      ;; compiling from an Org buffer.
+      (require 'mermaid-mode)
+      (unless (file-exists-p (concat (file-name-sans-extension link) ".svg"))
+        (mermaid-compile-file link))
+      (org-display-inline-images nil t)
+      t)))
+(add-hook 'org-open-at-point-functions #'my/org-open-mmd-inline)
+
+(setq org-image-actual-width nil)   ; scale inline images to window width
+(setq org-startup-with-inline-images t)
+
+;; `org-babel-do-load-languages' hard-fails if a language is missing, so
+;; install the src-block backend only when it is actually available.
+(use-package ob-mermaid
+  :ensure t
+  :after org
+  :config
+  (org-babel-do-load-languages
+   'org-babel-load-languages
+   (append org-babel-load-languages '((mermaid . t)))))
 #+END_SRC
 
 * Custom Environment & IDE Setup
@@ -769,101 +836,109 @@ With another prefix argument, insert an absolute path."
 
 (when (fboundp 'pixel-scroll-precision-mode)
   (pixel-scroll-precision-mode 1))
+
+;; Long lines scroll horizontally instead of wrapping, in every buffer.
+(setq-default truncate-lines t)
+(setq truncate-partial-width-windows nil)
 #+END_SRC
 
 * IDE Configuration: Corfu + Cape + Tree-sitter + Eglot
 #+BEGIN_SRC emacs-lisp
-(use-package corfu
-  :ensure t
-  :defer nil
-  :custom
-  (corfu-auto t)
-  (corfu-auto-delay 0.1)
-  (corfu-auto-prefix 2)
-  (corfu-cycle t)
-  :init
-  (global-corfu-mode))
+  (use-package corfu
+    :ensure t
+    :defer nil
+    :custom
+    (corfu-auto t)
+    (corfu-auto-delay 0.1)
+    (corfu-auto-prefix 2)
+    (corfu-cycle t)
+    :init
+    (global-corfu-mode))
 
-(use-package cape
-  :ensure t
-  :defer nil
-  :config
-  ;; `completion-at-point-functions' is buffer-local, so a top-level
-  ;; `add-to-list' only affects the buffer current during startup.  Add the
-  ;; backends per-buffer, after the major mode, via a mode hook instead.
-  (defun my-cape-setup ()
-    "Add Cape completion backends to the buffer-local Capf."
-    (add-hook 'completion-at-point-functions #'cape-dabbrev nil t)
-    (add-hook 'completion-at-point-functions #'cape-file nil t))
-  (add-hook 'prog-mode-hook #'my-cape-setup)
-  (add-hook 'text-mode-hook #'my-cape-setup))
+  (use-package cape
+    :ensure t
+    :defer nil
+    :config
+    ;; `completion-at-point-functions' is buffer-local, so a top-level
+    ;; `add-to-list' only affects the buffer current during startup.  Add the
+    ;; backends per-buffer, after the major mode, via a mode hook instead.
+    (defun my-cape-setup ()
+      "Add Cape completion backends to the buffer-local Capf.
+  Appended with depth 90: `completion-at-point' stops at the first
+  Capf that returns a non-nil result, and `cape-dabbrev'/`cape-file'
+    match almost any text, so they must come after the major mode's own
+  backends (e.g. Org's \"#+BEGIN_SRC\" keyword completion)."
+      (add-hook 'completion-at-point-functions #'cape-dabbrev 90 t)
+      (add-hook 'completion-at-point-functions #'cape-file 90 t))
+    (add-hook 'prog-mode-hook #'my-cape-setup)
+    (add-hook 'text-mode-hook #'my-cape-setup))
 
-(use-package treesit-auto
-  :ensure t
-  :defer nil
-  :custom
-  ;; Ask before installing a grammar when a language actually needs it.
-  (treesit-auto-install 'prompt)
-  :config
-  (global-treesit-auto-mode 1))
+  (use-package treesit-auto
+    :ensure t
+    :defer nil
+    :custom
+    ;; Ask before installing a grammar when a language actually needs it.
+    (treesit-auto-install 'prompt)
+    :config
+    (global-treesit-auto-mode 1))
 
-(setq treesit-font-lock-level 4)
+  (setq treesit-font-lock-level 4)
 
-;; astro-ls (Volar-based) requires an explicit TypeScript SDK path and
-;; rejects a workspace that only has TypeScript 7 (which no longer ships
-;; typescript.js).  Point it at the nearest node_modules/typescript/lib
-;; that still contains typescript.js.
-(defun my/find-typescript-tsdk (start)
-  "Return nearest `node_modules/typescript/lib' under START with typescript.js."
-  (let ((dir (file-name-as-directory (expand-file-name start))) found)
-    (while (and (not found)
-                (not (equal dir (file-name-directory (directory-file-name dir)))))
-      (let ((cand (expand-file-name "node_modules/typescript/lib" dir)))
-        (when (file-exists-p (expand-file-name "typescript.js" cand))
-          (setq found cand)))
-      (setq dir (file-name-directory (directory-file-name dir))))
-    found))
+  ;; astro-ls (Volar-based) requires an explicit TypeScript SDK path and
+  ;; rejects a workspace that only has TypeScript 7 (which no longer ships
+  ;; typescript.js).  Point it at the nearest node_modules/typescript/lib
+  ;; that still contains typescript.js.
+  (defun my/find-typescript-tsdk (start)
+    "Return nearest `node_modules/typescript/lib' under START with typescript.js."
+    (let ((dir (file-name-as-directory (expand-file-name start))) found)
+      (while (and (not found)
+                  (not (equal dir (file-name-directory (directory-file-name dir)))))
+        (let ((cand (expand-file-name "node_modules/typescript/lib" dir)))
+          (when (file-exists-p (expand-file-name "typescript.js" cand))
+            (setq found cand)))
+        (setq dir (file-name-directory (directory-file-name dir))))
+      found))
 
-(defun my/astro-ls-contact (_interactive project)
-  "Eglot contact for astro-ls, injecting the project's TypeScript SDK."
-  (list "astro-ls" "--stdio"
-        :initializationOptions
-        (list :typescript
-              (list :tsdk (or (my/find-typescript-tsdk default-directory)
-                              (expand-file-name "node_modules/typescript/lib"
-                                                (project-root project)))))))
+  (defun my/astro-ls-contact (_interactive project)
+    "Eglot contact for astro-ls, injecting the project's TypeScript SDK."
+    (list "astro-ls" "--stdio"
+          :initializationOptions
+          (list :typescript
+                (list :tsdk (or (my/find-typescript-tsdk default-directory)
+                                (expand-file-name "node_modules/typescript/lib"
+                                                  (project-root project)))))))
 
-;; Eglot is built into modern Emacs versions, so do not install a
-;; second copy from ELPA/MELPA.
-(use-package eglot
-  :ensure nil
-  :defer nil
-  :hook
-  ((typescript-ts-mode . eglot-ensure)
-   (tsx-ts-mode . eglot-ensure)
-   (js-ts-mode . eglot-ensure)
-   (js-mode . eglot-ensure)
-   (astro-ts-mode . eglot-ensure))
-  :config
-  ;; eglot-typescript-preset (installed via package-selected-packages) adds
-  ;; its own eglot-server-programs entry at after-init, defaulting to
-  ;; `typescript-language-server'.  Since it is added after this config it
-  ;; shadows the tsgo entry below and would fail on workspaces using
-  ;; TypeScript 7 (no tsserver.js).  Disable its auto-setup.
-  (setq eglot-typescript-preset-auto-setup nil)
-  ;; Use the TypeScript 7 native server (tsgo) directly.  Going through
-  ;; rassumfrassum as a multiplexer kept aborting the whole session when a
-  ;; server exited, so rass is not used at all.
-  (add-to-list 'eglot-server-programs
-               '(((js-mode :language-id "javascript")
-                  (js-ts-mode :language-id "javascript")
-                  (typescript-ts-mode :language-id "typescript")
-                  (tsx-ts-mode :language-id "typescriptreact"))
-                 . ("tsgo" "--lsp" "--stdio")))
-  ;; Astro language server (astro-ls).  Install globally with
-  ;;   bun add -g @astrojs/language-server
-  (add-to-list 'eglot-server-programs
-               (cons 'astro-ts-mode #'my/astro-ls-contact)))
+  ;; Eglot is built into modern Emacs versions, so do not install a
+  ;; second copy from ELPA/MELPA.
+  (use-package eglot
+    :ensure nil
+    :defer nil
+    :hook
+    ((typescript-ts-mode . eglot-ensure)
+     (tsx-ts-mode . eglot-ensure)
+     (js-ts-mode . eglot-ensure)
+     (js-mode . eglot-ensure)
+     (astro-ts-mode . eglot-ensure))
+    :config
+    ;; eglot-typescript-preset (installed via package-selected-packages) adds
+    ;; its own eglot-server-programs entry at after-init, defaulting to
+    ;; `typescript-language-server'.  Since it is added after this config it
+    ;; shadows the tsgo entry below and would fail on workspaces using
+    ;; TypeScript 7 (no tsserver.js).  Disable its auto-setup.
+    (setq eglot-typescript-preset-auto-setup nil)
+    ;; Use the TypeScript 7 native server (tsgo) directly.  Going through
+    ;; rassumfrassum as a multiplexer kept aborting the whole session when a
+    ;; server exited, so rass is not used at all.
+    (add-to-list 'eglot-server-programs
+                 '(((js-mode :language-id "javascript")
+                    (js-ts-mode :language-id "javascript")
+                    (typescript-ts-mode :language-id "typescript")
+                    (tsx-ts-mode :language-id "typescriptreact"))
+                   . ("tsgo" "--lsp" "--stdio")))
+    ;; Astro language server (astro-ls).  Install globally with
+    ;;   bun add -g @astrojs/language-server
+    (add-to-list 'eglot-server-programs
+                 (cons 'astro-ts-mode #'my/astro-ls-contact)))
 #+END_SRC
 
 * JavaScript / TypeScript Modes
@@ -904,6 +979,27 @@ With another prefix argument, insert an absolute path."
 
 (add-hook 'before-save-hook #'my/oxfmt-buffer)
 #+END_SRC
+
+* Google this
+#+BEGIN_SRC emacs-lisp
+  (use-package google-this
+    :ensure t
+    :config
+    (google-this-mode 1))
+
+  ;; google translate
+  (use-package google-translate
+    :ensure t
+    :bind ("C-c T" . google-translate-smooth-translate)
+    :config
+    (setq google-translate-backend-method 'curl)
+    (setq google-translate-translation-directions-list
+          '(("en" . "es")
+            ("es" . "en")))
+    (setq google-translate-default-source-language "en")
+    (setq google-translate-default-target-language "es"))
+#+END_SRC
+
 
 * Startup Cleanup
 #+BEGIN_SRC emacs-lisp
