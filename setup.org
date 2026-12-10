@@ -253,10 +253,10 @@ With another prefix argument, insert an absolute path."
 
   ;; Lightweight global modes.
   (tool-bar-mode -1)
-  ;; Hide the top menu bar (`File Edit Options ... Help').  On macOS the
-  ;; application menu is still provided by the system menu bar; this removes
-  ;; the in-frame Emacs menu on all platforms.
-  (menu-bar-mode 1)
+  ;; `menu-bar-mode' is global, not per-frame, so decide once from how this Emacs
+  ;; was started: show the menu in a GUI frame, hide it under `-nw'.  Checking
+  ;; at load time matters because in a daemon session there is no frame yet.
+  (menu-bar-mode (if (display-graphic-p) 1 -1))
   (scroll-bar-mode -1)
   (show-paren-mode 1)
   (electric-indent-mode 1)
