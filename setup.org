@@ -561,6 +561,9 @@ Use this when a topic's title, body or state looks out of date after a pull."
   (global-set-key (kbd "C-c l") #'treemacs-select-window)
   (global-set-key (kbd "C-c c") #'comment-or-uncomment-region)
   (global-set-key (kbd "C-c u") #'uncomment-region)
+  ;; Capture notes/tasks from any buffer.  Not `C-c c': that is comment-region.
+  (global-set-key (kbd "C-c k") #'org-capture)
+  (global-set-key (kbd "C-c a") #'org-agenda)
 
   (global-set-key (kbd "C-c m c") #'mc/edit-lines)
   (global-set-key (kbd "C->") #'mc/mark-next-like-this)
@@ -643,6 +646,15 @@ Use this when a topic's title, body or state looks out of date after a pull."
 (require 'ox-latex)
 
 (setq org-src-fontify-natively t)
+
+;; Capture (C-c k) and agenda (C-c a) read `org-directory', so point it at a real
+;; folder and tell the agenda where to look.  Without `org-agenda-files' the
+;; agenda errors out instead of searching.
+(setq org-directory "~/org")
+(make-directory org-directory t)
+(setq org-agenda-files (list org-directory
+                             "~/Documents/kbi/orglogluxoft/dailylog2.org"))
+(setq org-default-notes-file (expand-file-name "inbox.org" org-directory))
 
 ;; These are built-in Org Babel languages.
 (org-babel-do-load-languages
@@ -776,7 +788,20 @@ Use this when a topic's title, body or state looks out of date after a pull."
            "PAUSED"
            "DONE"
            "BLOCKED"
-           "CANCELED"))))
+           "CANCELED"))
+
+        ;; Everything lands in one inbox; file it later with `C-c C-w'.
+        org-capture-templates
+        `(("t" "Tarea" entry (file+headline "inbox.org" "Tareas")
+           "* TODO %?\n  %a\n  %U")
+          ("n" "Nota / idea" entry (file+headline "inbox.org" "Ideas")
+           "* %?\n  %i\n  %a\n  %U")
+          ("j" "Diario" entry (file+olp+datetree "journal.org")
+           "* %?\n  %U\n  %a"))
+
+        ;; Refile targets: the inbox files plus whatever project file is open.
+        org-refile-targets '((org-agenda-files :maxlevel . 3)
+                             (nil :maxlevel . 3))))
 
 (when personal-stuff
   (my/org-personal-setup))
