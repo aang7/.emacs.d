@@ -293,10 +293,12 @@ Frames are left alone; there is one Emacs, one frame.
       desktop-restore-frames nil
       desktop-load-locked-desktop t
       desktop-auto-save-timeout 120)
-;; Save right away when enabled, instead of only on kill-emacs or the idle
-;; timer: a crash or `kill -9' would otherwise lose the session.
+;; Don't call `desktop-save-in-desktop-dir' here: it runs while the config is
+;; still loading, finds the previous session's file not yet read, and asks
+;; "Overwrite this desktop file?".  Answering no signals `Desktop file
+;; conflict' and aborts the rest of this file.  Mode + autosave timer are
+;; enough; the desktop is written on exit and every 120s of idle time.
 (desktop-save-mode 1)
-(desktop-save-in-desktop-dir)
 #+END_SRC
 
 * Editing & Navigation Packages
