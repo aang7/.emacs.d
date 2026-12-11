@@ -21,6 +21,10 @@ org-persist/
 org-clock-save.el
 recentf
 ido.last
+# Desktop session file and its in-use lock.
+desktop
+.emacs.desktop.lock
+url/
 dired-history
 projects
 .mc-lists.el

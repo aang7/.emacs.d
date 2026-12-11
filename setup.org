@@ -253,10 +253,10 @@ With another prefix argument, insert an absolute path."
 
   ;; Lightweight global modes.
   (tool-bar-mode -1)
-  ;; Hide the top menu bar (`File Edit Options ... Help').  On macOS the
-  ;; application menu is still provided by the system menu bar; this removes
-  ;; the in-frame Emacs menu on all platforms.
-  (menu-bar-mode 1)
+  ;; `menu-bar-mode' is global, not per-frame, so decide once from how this Emacs
+  ;; was started: show the menu in a GUI frame, hide it under `-nw'.  Checking
+  ;; at load time matters because in a daemon session there is no frame yet.
+  (menu-bar-mode (if (display-graphic-p) 1 -1))
   (scroll-bar-mode -1)
   (show-paren-mode 1)
   (electric-indent-mode 1)
@@ -278,6 +278,27 @@ With another prefix argument, insert an absolute path."
   (recentf-auto-cleanup 'never)
   :config
   (recentf-mode 1))
+#+END_SRC
+
+* Desktop
+The desktop file records the open buffers and the window layout per
+directory, and is restored on the next start in that directory.
+Frames are left alone; there is one Emacs, one frame.
+
+#+BEGIN_SRC emacs-lisp
+(require 'desktop)
+(setq desktop-path (list user-emacs-directory)
+      desktop-dirname user-emacs-directory
+      desktop-base-file-name "desktop"
+      desktop-restore-frames nil
+      desktop-load-locked-desktop t
+      desktop-auto-save-timeout 120)
+;; Don't call `desktop-save-in-desktop-dir' here: it runs while the config is
+;; still loading, finds the previous session's file not yet read, and asks
+;; "Overwrite this desktop file?".  Answering no signals `Desktop file
+;; conflict' and aborts the rest of this file.  Mode + autosave timer are
+;; enough; the desktop is written on exit and every 120s of idle time.
+(desktop-save-mode 1)
 #+END_SRC
 
 * Editing & Navigation Packages
@@ -542,6 +563,9 @@ Use this when a topic's title, body or state looks out of date after a pull."
   (global-set-key (kbd "C-c l") #'treemacs-select-window)
   (global-set-key (kbd "C-c c") #'comment-or-uncomment-region)
   (global-set-key (kbd "C-c u") #'uncomment-region)
+  ;; Capture notes/tasks from any buffer.  Not `C-c c': that is comment-region.
+  (global-set-key (kbd "C-c k") #'org-capture)
+  (global-set-key (kbd "C-c a") #'org-agenda)
 
   (global-set-key (kbd "C-c m c") #'mc/edit-lines)
   (global-set-key (kbd "C->") #'mc/mark-next-like-this)
@@ -624,6 +648,15 @@ Use this when a topic's title, body or state looks out of date after a pull."
 (require 'ox-latex)
 
 (setq org-src-fontify-natively t)
+
+;; Capture (C-c k) and agenda (C-c a) read `org-directory', so point it at a real
+;; folder and tell the agenda where to look.  Without `org-agenda-files' the
+;; agenda errors out instead of searching.
+(setq org-directory "~/org")
+(make-directory org-directory t)
+(setq org-agenda-files (list org-directory
+                             "~/Documents/kbi/orglogluxoft/dailylog2.org"))
+(setq org-default-notes-file (expand-file-name "inbox.org" org-directory))
 
 ;; These are built-in Org Babel languages.
 (org-babel-do-load-languages
@@ -757,7 +790,20 @@ Use this when a topic's title, body or state looks out of date after a pull."
            "PAUSED"
            "DONE"
            "BLOCKED"
-           "CANCELED"))))
+           "CANCELED"))
+
+        ;; Everything lands in one inbox; file it later with `C-c C-w'.
+        org-capture-templates
+        `(("t" "Tarea" entry (file+headline "inbox.org" "Tareas")
+           "* TODO %?\n  %a\n  %U")
+          ("n" "Nota / idea" entry (file+headline "inbox.org" "Ideas")
+           "* %?\n  %i\n  %a\n  %U")
+          ("j" "Diario" entry (file+olp+datetree "journal.org")
+           "* %?\n  %U\n  %a"))
+
+        ;; Refile targets: the inbox files plus whatever project file is open.
+        org-refile-targets '((org-agenda-files :maxlevel . 3)
+                             (nil :maxlevel . 3))))
 
 (when personal-stuff
   (my/org-personal-setup))
